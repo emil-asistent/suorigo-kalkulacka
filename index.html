@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kalkulačka DTF tisku — Suorigo</title>
+<meta name="description" content="Spočítejte si online cenu DTF tisku 30 cm. Konfigurátor návrhu, progresivní slevy podle délky." />
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161922;
+    --panel-2: #1d2230;
+    --border: #262b3a;
+    --text: #e8ecf3;
+    --muted: #9aa3b2;
+    --accent: #ff6b35;
+    --accent-2: #ffb84d;
+    --good: #34d399;
+    --bad: #f87171;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  body { min-height: 100vh; }
+  a { color: var(--accent-2); }
+
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 24px; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo { width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); display: grid; place-items: center; font-weight: 900; color: #1a1a1a; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .badge { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); }
+
+  .grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; }
+  @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
+
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .card h2 { margin: 0 0 14px 0; font-size: 15px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+
+  .tabs { display: flex; gap: 4px; background: var(--panel-2); padding: 4px; border-radius: 10px; margin-bottom: 16px; }
+  .tab { flex: 1; padding: 10px 12px; border: none; background: transparent; color: var(--muted); border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600; transition: all .15s; }
+  .tab.active { background: var(--accent); color: #1a1a1a; }
+
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  input[type="number"], input[type="text"] {
+    width: 100%; padding: 10px 12px; background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text); font-size: 14px; outline: none;
+  }
+  input[type="number"]:focus, input[type="text"]:focus { border-color: var(--accent); }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .row3 { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr auto; gap: 8px; align-items: end; }
+  @media (max-width: 600px) { .row3 { grid-template-columns: 1fr 1fr; } }
+
+  button.primary { background: var(--accent); color: #1a1a1a; border: none; padding: 10px 16px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 14px; }
+  button.primary:hover { filter: brightness(1.05); }
+  button.ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+  button.ghost:hover { color: var(--text); border-color: var(--accent); }
+  button.icon { background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); width: 36px; height: 36px; border-radius: 8px; cursor: pointer; display: grid; place-items: center; }
+  button.icon:hover { color: var(--bad); border-color: var(--bad); }
+
+  table.elements { width: 100%; border-collapse: collapse; }
+  table.elements th { text-align: left; font-size: 12px; color: var(--muted); padding: 8px 6px; border-bottom: 1px solid var(--border); font-weight: 600; }
+  table.elements td { padding: 6px; }
+  table.elements td input { padding: 8px 10px; }
+  table.elements tr td:last-child { width: 44px; }
+
+  .price-box { background: linear-gradient(135deg, rgba(255,107,53,.08), rgba(255,184,77,.04)); border: 1px solid rgba(255,107,53,.25); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+  .price-main { font-size: 38px; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+  .price-vat { font-size: 14px; color: var(--muted); margin-top: 4px; }
+  .price-meta { display: flex; gap: 16px; margin-top: 14px; flex-wrap: wrap; }
+  .price-meta div { font-size: 12px; color: var(--muted); }
+  .price-meta strong { display: block; color: var(--text); font-size: 16px; margin-top: 2px; font-weight: 700; }
+
+  .hint { background: rgba(255,184,77,.08); border: 1px solid rgba(255,184,77,.25); border-radius: 8px; padding: 10px 12px; font-size: 13px; color: var(--accent-2); margin-top: 10px; }
+
+  .tier-table { width: 100%; font-size: 12px; }
+  .tier-table th, .tier-table td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--border); }
+  .tier-table th { color: var(--muted); font-weight: 600; }
+  .tier-table tr.active td { color: var(--accent); background: rgba(255,107,53,.05); }
+
+  .layout-wrap { background: var(--panel-2); border-radius: 8px; padding: 12px; overflow: auto; max-height: 600px; }
+  .layout-info { display: flex; gap: 16px; margin-bottom: 10px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+  .layout-info strong { color: var(--text); }
+  svg.layout { display: block; background: #fff; border-radius: 6px; }
+
+  details { margin-top: 12px; }
+  details summary { cursor: pointer; font-size: 13px; color: var(--muted); padding: 8px 0; }
+  details summary:hover { color: var(--text); }
+
+  .error { color: var(--bad); font-size: 13px; margin-top: 8px; }
+  footer { margin-top: 30px; text-align: center; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="logo">S</div>
+      <div>
+        <h1>Kalkulačka DTF tisku</h1>
+        <div class="sub">Suorigo · šířka role 30 cm · tisková plocha 27 cm</div>
+      </div>
+    </div>
+    <span class="badge">progresivní slevy podle délky</span>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" data-mode="length">📏 Zadám délku</button>
+    <button class="tab" data-mode="config">🧩 Konfigurátor (rozložím elementy)</button>
+  </div>
+
+  <div class="grid">
+
+    <!-- LEVÁ KARTA: VSTUPY -->
+    <div class="card">
+
+      <!-- MODE: LENGTH -->
+      <div id="mode-length">
+        <h2>Délka tisku</h2>
+        <label for="lengthRange">Délka role: <strong id="lengthLabel" style="color:var(--text)">100 cm</strong></label>
+        <input type="range" id="lengthRange" min="50" max="10000" step="1" value="100" />
+        <div class="sub" style="display:flex; justify-content:space-between; margin-top:4px; font-size:11px;">
+          <span>0,5 m</span><span>100 m</span>
+        </div>
+        <div class="row" style="margin-top: 12px;">
+          <div>
+            <label for="lengthInput">Přesná délka v cm</label>
+            <input type="number" id="lengthInput" min="50" max="10000" value="100" />
+          </div>
+          <div>
+            <label for="lengthQty">Počet rolí</label>
+            <input type="number" id="lengthQty" min="1" max="999" value="1" />
+          </div>
+        </div>
+      </div>
+
+      <!-- MODE: CONFIG -->
+      <div id="mode-config" style="display:none">
+        <h2>Konfigurátor elementů</h2>
+        <p class="sub" style="margin: -6px 0 14px 0">Přidej obdélníky které chceš vytisknout. Algoritmus je rozmístí na roli (š. 27 cm) s 1 cm mezerami a spočítá potřebnou délku.</p>
+
+        <table class="elements" id="elTable">
+          <thead>
+            <tr>
+              <th>Název</th>
+              <th>Šířka cm</th>
+              <th>Výška cm</th>
+              <th>Počet</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="elBody"></tbody>
+        </table>
+
+        <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;">
+          <button class="ghost" id="addRow">+ Přidat element</button>
+          <button class="ghost" id="presetLogos">Předvolba: 10× logo 8×8 cm</button>
+          <button class="ghost" id="clearRows">Vymazat vše</button>
+        </div>
+
+        <div id="configError" class="error" style="display:none"></div>
+      </div>
+
+      <details>
+        <summary>Ceník — pásmové sazby (bez DPH)</summary>
+        <table class="tier-table" id="tierTable">
+          <thead><tr><th>Délka (cm)</th><th>Kč/cm</th><th>Kč/bm</th><th>Kč/m²</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="sub" style="margin-top:8px">Sazby jsou <strong>pásmové</strong> — každý cm spadá do svého pásma. Minimální cena objednávky 119 Kč bez DPH.</p>
+      </details>
+    </div>
+
+    <!-- PRAVÁ KARTA: VÝSLEDEK -->
+    <div class="card">
+      <h2>Cena a vizualizace</h2>
+
+      <div class="price-box">
+        <div class="price-main" id="priceMain">119 Kč</div>
+        <div class="price-vat">bez DPH · <span id="priceVat">144 Kč</span> s DPH 21 %</div>
+        <div class="price-meta">
+          <div>Délka<strong id="metaLength">100 cm</strong></div>
+          <div>Plocha<strong id="metaArea">0,30 m²</strong></div>
+          <div>Cena za bm<strong id="metaPerM">— Kč</strong></div>
+          <div>Cena za m²<strong id="metaPerM2">— Kč</strong></div>
+          <div id="metaPerPieceBox" style="display:none">Cena za kus<strong id="metaPerPiece">—</strong></div>
+        </div>
+        <div id="upsellHint" class="hint" style="display:none"></div>
+      </div>
+
+      <div class="layout-info" id="layoutInfo" style="display:none">
+        <div>Elementů: <strong id="liCount">0</strong></div>
+        <div>Využito: <strong id="liFill">0 %</strong></div>
+        <div>Délka role: <strong id="liLen">0 cm</strong></div>
+      </div>
+
+      <div class="layout-wrap">
+        <svg class="layout" id="svgLayout" viewBox="0 0 300 1000" preserveAspectRatio="xMidYMin meet"></svg>
+      </div>
+
+    </div>
+  </div>
+
+  <footer>
+    Kalkulačka tisku DTF · Suorigo s.r.o. · ceny orientační, finální cena vč. dopravy v košíku.
+  </footer>
+</div>
+
+<script>
+/* ===========================
+   CENÍK – pásmové sazby (Kč/cm bez DPH, prémiová pozice +20 %)
+   =========================== */
+const TIERS = [
+  { upTo: 50,    perCm: 2.35 },
+  { upTo: 100,   perCm: 2.10 },
+  { upTo: 300,   perCm: 1.85 },
+  { upTo: 500,   perCm: 1.60 },
+  { upTo: 1000,  perCm: 1.40 },
+  { upTo: 2500,  perCm: 1.20 },
+  { upTo: 5000,  perCm: 1.00 },
+  { upTo: Infinity, perCm: 0.90 },
+];
+const MIN_PRICE = 119;          // Kč bez DPH
+const VAT = 0.21;
+const ROLL_WIDTH = 30;          // cm – šířka role
+const PRINT_WIDTH = 27;         // cm – tisková plocha
+const GAP = 1;                  // cm – mezera mezi elementy i k okraji
+
+/* ===========================
+   PRICING
+   =========================== */
+function priceForLength(cm) {
+  if (cm <= 0) return 0;
+  let remaining = cm, lower = 0, total = 0;
+  for (const t of TIERS) {
+    const slice = Math.min(t.upTo, cm) - lower;
+    if (slice > 0) total += slice * t.perCm;
+    lower = t.upTo;
+    if (cm <= t.upTo) break;
+  }
+  return Math.max(total, MIN_PRICE);
+}
+
+function activeTier(cm) {
+  for (let i = 0; i < TIERS.length; i++) if (cm <= TIERS[i].upTo) return i;
+  return TIERS.length - 1;
+}
+
+function nextTierHint(cm) {
+  const idx = activeTier(cm);
+  if (idx >= TIERS.length - 1) return null;
+  const next = TIERS[idx + 1];
+  const targetCm = TIERS[idx].upTo + 1;
+  const diff = targetCm - cm;
+  if (diff <= 0 || diff > 200) return null; // ukazuj jen když je cíl rozumně blízko
+  return { extraCm: diff, newRate: next.perCm, atLength: targetCm };
+}
+
+function fmtKc(v) {
+  return Math.round(v).toLocaleString('cs-CZ') + ' Kč';
+}
+
+/* ===========================
+   BIN PACKING – Best Fit Decreasing Height s rotací per kus
+   Vyzkouší více strategií řazení a vrátí tu s nejmenší délkou role.
+   Pro každý kus se orientace volí AŽ při umisťování (ne dopředu),
+   takže algoritmus skutečně reaguje na aktuální stav police.
+   =========================== */
+function packElements(items) {
+  // Validace - každý kus musí mít aspoň jednu orientaci do tiskové plochy
+  for (const it of items) {
+    if (Math.min(it.w, it.h) > PRINT_WIDTH + 1e-9) {
+      return { ok: false, error: `Element "${it.name}" (${it.w}×${it.h} cm) se nevejde – max. ${PRINT_WIDTH} cm v jedné dimenzi.` };
+    }
+  }
+
+  const expand = () => {
+    const arr = [];
+    items.forEach((it, idx) => {
+      for (let i = 0; i < it.qty; i++) arr.push({ srcIdx: idx, name: it.name, w: it.w, h: it.h });
+    });
+    return arr;
+  };
+
+  // Více strategií řazení – algoritmus zkusí všechny a vrátí výsledek s nejmenší délkou
+  const sortStrategies = [
+    (a, b) => Math.max(b.w, b.h) - Math.max(a.w, a.h),                     // delší strana sestupně
+    (a, b) => Math.min(b.w, b.h) - Math.min(a.w, a.h),                     // kratší strana sestupně
+    (a, b) => (b.w * b.h) - (a.w * a.h),                                   // plocha sestupně
+    (a, b) => (b.w + b.h) - (a.w + a.h),                                   // obvod/2 sestupně
+    (a, b) => Math.max(b.w, b.h) - Math.max(a.w, a.h) || (b.w * b.h) - (a.w * a.h),
+  ];
+
+  let best = null;
+  let firstError = null;
+  for (const sortFn of sortStrategies) {
+    const pieces = expand();
+    pieces.sort(sortFn);
+    const result = packBestFit(pieces);
+    if (!result.ok) { firstError = firstError || result.error; continue; }
+    if (!best || result.totalLength < best.totalLength) best = result;
+  }
+  return best || { ok: false, error: firstError || 'Nelze rozmístit.' };
+}
+
+function packBestFit(pieces) {
+  const shelves = []; // { y, height, usedX, items: [] }
+  let nextY = GAP;
+
+  for (const p of pieces) {
+    // Možné orientace (jen ty, které se vejdou do tiskové šířky)
+    const orientations = [];
+    if (p.w + 2 * GAP <= ROLL_WIDTH + 1e-9) orientations.push({ w: p.w, h: p.h, rotated: false });
+    if (p.h !== p.w && p.h + 2 * GAP <= ROLL_WIDTH + 1e-9) orientations.push({ w: p.h, h: p.w, rotated: true });
+    if (!orientations.length) return { ok: false, error: `Element "${p.name}" se nevejde.` };
+
+    // 1) Best Fit: zkus všechny existující shelfy × všechny orientace
+    //    Vybírá kombinaci s nejmenší ztrátou šířky shelfu (a tiebreak: vyšší kus → lépe využije shelf).
+    let bestFit = null;
+    for (const shelf of shelves) {
+      const availW = (GAP + PRINT_WIDTH) - shelf.usedX;
+      for (const ori of orientations) {
+        const needed = ori.w + GAP;
+        if (availW + 1e-9 >= needed && ori.h <= shelf.height + 1e-9) {
+          const waste = availW - needed;
+          // tiebreak: orientace s vyšším h vyplní volné místo pod stropem shelfu lépe
+          if (!bestFit
+              || waste < bestFit.waste - 1e-9
+              || (Math.abs(waste - bestFit.waste) < 1e-9 && ori.h > bestFit.ori.h)) {
+            bestFit = { shelf, ori, waste };
+          }
+        }
+      }
+    }
+
+    if (bestFit) {
+      bestFit.shelf.items.push({
+        srcIdx: p.srcIdx, name: p.name,
+        x: bestFit.shelf.usedX, y: bestFit.shelf.y,
+        cw: bestFit.ori.w, ch: bestFit.ori.h, rotated: bestFit.ori.rotated,
+      });
+      bestFit.shelf.usedX += bestFit.ori.w + GAP;
+      continue;
+    }
+
+    // 2) Nový shelf - vyber orientaci s MENŠÍ výškou (= menší přírůstek délky role).
+    //    Tiebreak: větší šířka (zaplní víc do strany, zbude lepší kus prostoru pro další kusy).
+    orientations.sort((a, b) => a.h - b.h || b.w - a.w);
+    const ori = orientations[0];
+    shelves.push({
+      y: nextY, height: ori.h, usedX: GAP + ori.w + GAP,
+      items: [{
+        srcIdx: p.srcIdx, name: p.name,
+        x: GAP, y: nextY,
+        cw: ori.w, ch: ori.h, rotated: ori.rotated,
+      }],
+    });
+    nextY += ori.h + GAP;
+  }
+
+  const placed = [];
+  for (const s of shelves) for (const it of s.items) placed.push(it);
+
+  const totalLength = Math.ceil(nextY);
+  const usedArea = placed.reduce((s, p) => s + p.cw * p.ch, 0);
+  const totalArea = PRINT_WIDTH * Math.max(1, totalLength - 2 * GAP);
+  const fillPct = Math.round((usedArea / totalArea) * 100);
+
+  return { ok: true, placed, totalLength, fillPct, pieceCount: placed.length };
+}
+
+/* ===========================
+   STATE
+   =========================== */
+const state = {
+  mode: 'length',
+  length: 100,
+  qty: 1,
+  rows: [
+    { name: 'Logo', w: 10, h: 8, qty: 5 },
+  ],
+};
+
+/* ===========================
+   RENDERING
+   =========================== */
+const $ = sel => document.querySelector(sel);
+const $$ = sel => document.querySelectorAll(sel);
+
+function renderTierTable() {
+  const tbody = $('#tierTable tbody');
+  const cur = state.mode === 'length' ? state.length : (state._lastPack?.totalLength || 0);
+  const activeIdx = activeTier(cur);
+  tbody.innerHTML = TIERS.map((t, i) => {
+    const from = i === 0 ? 1 : TIERS[i-1].upTo + 1;
+    const to = t.upTo === Infinity ? '∞' : t.upTo;
+    const m2 = Math.round(t.perCm * 100 / 0.30);
+    return `<tr class="${i===activeIdx?'active':''}">
+      <td>${from}–${to} cm</td>
+      <td>${t.perCm.toFixed(2)} Kč</td>
+      <td>${(t.perCm*100).toFixed(0)} Kč</td>
+      <td>${m2} Kč</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderRows() {
+  const body = $('#elBody');
+  body.innerHTML = state.rows.map((r, i) => `
+    <tr data-i="${i}">
+      <td><input type="text" data-k="name" value="${r.name}" /></td>
+      <td><input type="number" data-k="w" min="0.1" step="0.1" value="${r.w}" /></td>
+      <td><input type="number" data-k="h" min="0.1" step="0.1" value="${r.h}" /></td>
+      <td><input type="number" data-k="qty" min="1" step="1" value="${r.qty}" /></td>
+      <td><button class="icon" data-del="${i}" title="Smazat">✕</button></td>
+    </tr>
+  `).join('');
+
+  body.querySelectorAll('input').forEach(inp => {
+    inp.addEventListener('input', e => {
+      const tr = e.target.closest('tr');
+      const i = +tr.dataset.i;
+      const k = e.target.dataset.k;
+      let v = e.target.value;
+      if (k === 'name') state.rows[i][k] = v;
+      else state.rows[i][k] = parseFloat(v) || 0;
+      compute();
+    });
+  });
+  body.querySelectorAll('button[data-del]').forEach(btn => {
+    btn.addEventListener('click', e => {
+      state.rows.splice(+e.currentTarget.dataset.del, 1);
+      renderRows();
+      compute();
+    });
+  });
+}
+
+function renderLayout(pack) {
+  const svg = $('#svgLayout');
+  const len = pack ? pack.totalLength : (state.mode === 'length' ? state.length : 100);
+  // viewBox: 300 širokých jednotek = 30 cm role (10 jednotek = 1 cm)
+  const scale = 10;
+  const W = ROLL_WIDTH * scale;
+  const H = Math.max(len * scale, 100);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('width', '100%');
+  svg.setAttribute('height', Math.min(800, H * 0.7));
+
+  let parts = [];
+  // Pozadí role
+  parts.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="#fff"/>`);
+  // Tisková plocha (světle šedá)
+  parts.push(`<rect x="${GAP*scale}" y="0" width="${PRINT_WIDTH*scale}" height="${H}" fill="#f4f6fb"/>`);
+  // Pravidlo: vodítka okraje
+  parts.push(`<line x1="${GAP*scale}" y1="0" x2="${GAP*scale}" y2="${H}" stroke="#dde3ec" stroke-dasharray="4,4"/>`);
+  parts.push(`<line x1="${(GAP+PRINT_WIDTH)*scale}" y1="0" x2="${(GAP+PRINT_WIDTH)*scale}" y2="${H}" stroke="#dde3ec" stroke-dasharray="4,4"/>`);
+
+  // Měřítko po 10 cm
+  for (let y = 10; y < len; y += 10) {
+    parts.push(`<line x1="0" y1="${y*scale}" x2="${W}" y2="${y*scale}" stroke="#e5eaf2"/>`);
+    parts.push(`<text x="4" y="${y*scale - 3}" font-size="9" fill="#9aa3b2" font-family="monospace">${y}cm</text>`);
+  }
+
+  const palette = ['#ff6b35','#34d399','#60a5fa','#a78bfa','#f472b6','#fbbf24','#22d3ee','#fb7185'];
+
+  if (pack && pack.placed) {
+    pack.placed.forEach((p) => {
+      const x = p.x * scale, y = p.y * scale, w = p.cw * scale, h = p.ch * scale;
+      const color = palette[p.srcIdx % palette.length];
+      parts.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${color}" fill-opacity="0.85" stroke="#1a1a1a" stroke-width="1" rx="2"/>`);
+      if (w > 30 && h > 20) {
+        parts.push(`<text x="${x + w/2}" y="${y + h/2 + 4}" text-anchor="middle" font-size="${Math.min(h/3, 14)}" fill="#1a1a1a" font-family="-apple-system, sans-serif" font-weight="600">${p.name}${p.rotated ? ' ↻' : ''}</text>`);
+      }
+    });
+  } else if (state.mode === 'length') {
+    // Jednoduchá vizualizace - role o zadané délce
+    parts.push(`<rect x="${GAP*scale}" y="${GAP*scale}" width="${PRINT_WIDTH*scale}" height="${(len - 2*GAP)*scale}" fill="url(#stripes)" stroke="#ff6b35" stroke-width="2" stroke-dasharray="6,4" rx="3"/>`);
+    parts.push(`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="20" fill="#1a1a1a" font-weight="700">${len} cm</text>`);
+  }
+
+  // Pruhovaný pattern definition
+  parts.unshift(`<defs><pattern id="stripes" patternUnits="userSpaceOnUse" width="12" height="12" patternTransform="rotate(45)"><rect width="12" height="12" fill="#fff5ef"/><line x1="0" y1="0" x2="0" y2="12" stroke="#ffd9c2" stroke-width="6"/></pattern></defs>`);
+
+  svg.innerHTML = parts.join('');
+}
+
+/* ===========================
+   COMPUTE
+   =========================== */
+function compute() {
+  const upsell = $('#upsellHint');
+  const layoutInfo = $('#layoutInfo');
+  const perPieceBox = $('#metaPerPieceBox');
+  $('#configError').style.display = 'none';
+
+  if (state.mode === 'length') {
+    layoutInfo.style.display = 'none';
+    perPieceBox.style.display = 'none';
+
+    const cm = state.length;
+    const qty = state.qty;
+    const unit = priceForLength(cm);
+    const total = unit * qty;
+    $('#priceMain').textContent = fmtKc(total);
+    $('#priceVat').textContent = fmtKc(total * (1 + VAT));
+    $('#metaLength').textContent = (cm * qty) + ' cm' + (qty > 1 ? ` (${qty}×${cm})` : '');
+    $('#metaArea').textContent = ((cm * qty * ROLL_WIDTH) / 10000).toFixed(2).replace('.', ',') + ' m²';
+    $('#metaPerM').textContent = fmtKc(total / (cm * qty / 100));
+    $('#metaPerM2').textContent = fmtKc(total / ((cm * qty * ROLL_WIDTH) / 10000));
+
+    const hint = nextTierHint(cm);
+    if (hint && qty === 1) {
+      const newTotal = priceForLength(hint.atLength);
+      const savedPerCm = TIERS[activeTier(cm)].perCm - hint.newRate;
+      upsell.style.display = 'block';
+      upsell.innerHTML = `💡 Přidáním <strong>+${hint.extraCm} cm</strong> (na ${hint.atLength} cm) se dostanete na sazbu <strong>${hint.newRate.toFixed(2)} Kč/cm</strong> a další cm pak ušetří ${(savedPerCm).toFixed(2)} Kč.`;
+    } else {
+      upsell.style.display = 'none';
+    }
+
+    state._lastPack = null;
+    renderLayout(null);
+  }
+  else {
+    // CONFIG MODE
+    const valid = state.rows.filter(r => r.w > 0 && r.h > 0 && r.qty > 0);
+    if (valid.length === 0) {
+      $('#priceMain').textContent = '— Kč';
+      $('#priceVat').textContent = '— Kč';
+      $('#metaLength').textContent = '0 cm';
+      $('#metaArea').textContent = '0,00 m²';
+      $('#metaPerM').textContent = '—';
+      $('#metaPerM2').textContent = '—';
+      upsell.style.display = 'none';
+      layoutInfo.style.display = 'none';
+      perPieceBox.style.display = 'none';
+      renderLayout(null);
+      return;
+    }
+
+    const pack = packElements(valid);
+    if (!pack.ok) {
+      $('#configError').style.display = 'block';
+      $('#configError').textContent = pack.error;
+      return;
+    }
+
+    state._lastPack = pack;
+    const cm = pack.totalLength;
+    const total = priceForLength(cm);
+    $('#priceMain').textContent = fmtKc(total);
+    $('#priceVat').textContent = fmtKc(total * (1 + VAT));
+    $('#metaLength').textContent = cm + ' cm';
+    $('#metaArea').textContent = ((cm * ROLL_WIDTH) / 10000).toFixed(2).replace('.', ',') + ' m²';
+    $('#metaPerM').textContent = fmtKc(total / (cm / 100));
+    $('#metaPerM2').textContent = fmtKc(total / ((cm * ROLL_WIDTH) / 10000));
+
+    perPieceBox.style.display = '';
+    $('#metaPerPiece').textContent = fmtKc(total / pack.pieceCount) + ` (${pack.pieceCount} ks)`;
+
+    layoutInfo.style.display = 'flex';
+    $('#liCount').textContent = pack.pieceCount;
+    $('#liFill').textContent = pack.fillPct + ' %';
+    $('#liLen').textContent = cm + ' cm';
+
+    const hint = nextTierHint(cm);
+    if (hint) {
+      upsell.style.display = 'block';
+      upsell.innerHTML = `💡 Při délce <strong>${hint.atLength} cm</strong> klesne sazba na <strong>${hint.newRate.toFixed(2)} Kč/cm</strong>. Zvažte přidat další elementy do volného místa.`;
+    } else {
+      upsell.style.display = 'none';
+    }
+
+    renderLayout(pack);
+  }
+
+  renderTierTable();
+}
+
+/* ===========================
+   EVENTS
+   =========================== */
+$$('.tab').forEach(t => t.addEventListener('click', () => {
+  $$('.tab').forEach(x => x.classList.remove('active'));
+  t.classList.add('active');
+  state.mode = t.dataset.mode;
+  $('#mode-length').style.display = state.mode === 'length' ? 'block' : 'none';
+  $('#mode-config').style.display = state.mode === 'config' ? 'block' : 'none';
+  compute();
+}));
+
+const lengthRange = $('#lengthRange');
+const lengthInput = $('#lengthInput');
+const lengthLabel = $('#lengthLabel');
+const lengthQty = $('#lengthQty');
+
+function syncLength(v, from) {
+  v = Math.max(50, Math.min(10000, Math.round(v)));
+  state.length = v;
+  if (from !== 'range') lengthRange.value = Math.min(v, +lengthRange.max);
+  if (from !== 'input') lengthInput.value = v;
+  lengthLabel.textContent = v + ' cm' + (v >= 100 ? ' (' + (v / 100).toFixed(v % 100 === 0 ? 0 : 2).replace('.', ',') + ' m)' : '');
+  compute();
+}
+lengthRange.addEventListener('input', e => syncLength(+e.target.value, 'range'));
+lengthInput.addEventListener('input', e => syncLength(+e.target.value, 'input'));
+lengthQty.addEventListener('input', e => { state.qty = Math.max(1, +e.target.value || 1); compute(); });
+
+$('#addRow').addEventListener('click', () => {
+  state.rows.push({ name: 'Element', w: 10, h: 10, qty: 1 });
+  renderRows();
+  compute();
+});
+$('#clearRows').addEventListener('click', () => {
+  state.rows = [];
+  renderRows();
+  compute();
+});
+$('#presetLogos').addEventListener('click', () => {
+  state.rows = [{ name: 'Logo', w: 8, h: 8, qty: 10 }];
+  renderRows();
+  compute();
+});
+
+/* INIT */
+renderRows();
+renderTierTable();
+compute();
+</script>
+</body>
+</html>

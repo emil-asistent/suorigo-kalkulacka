@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kalkulačka potisk + textil — Suorigo</title>
+<meta name="description" content="Interní kalkulačka Suorigo — výpočet ceny textilu s potiskem, vizualizace a export nabídky." />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161922;
+    --panel-2: #1d2230;
+    --panel-3: #232838;
+    --border: #262b3a;
+    --border-soft: #20242f;
+    --text: #e8ecf3;
+    --muted: #9aa3b2;
+    --muted-2: #6b7280;
+    --accent: #ff6b35;
+    --accent-2: #ffb84d;
+    --good: #34d399;
+    --bad: #f87171;
+    --info: #60a5fa;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  body { min-height: 100vh; }
+
+  .wrap { max-width: 1380px; margin: 0 auto; padding: 24px; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo { width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); display: grid; place-items: center; font-weight: 900; color: #1a1a1a; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .badge { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); }
+
+  /* Mode toggle */
+  .mode-toggle { display: flex; gap: 4px; background: var(--panel-2); padding: 4px; border-radius: 10px; border: 1px solid var(--border); }
+  .mode-toggle button {
+    background: transparent; border: none; color: var(--muted); padding: 8px 16px;
+    border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .15s;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .mode-toggle button:hover { color: var(--text); }
+  .mode-toggle button.active { background: var(--accent); color: #1a1a1a; }
+  .mode-toggle button .mode-icon { font-size: 14px; }
+
+  /* Mode visibility */
+  body.mode-quick .full-only { display: none !important; }
+  body.mode-full .quick-only { display: none !important; }
+
+  .grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; }
+  @media (max-width: 1000px) { .grid { grid-template-columns: 1fr; } }
+
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 14px 0; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .card h2 .step { width: 22px; height: 22px; border-radius: 6px; background: var(--accent); color: #1a1a1a; display: grid; place-items: center; font-size: 12px; font-weight: 800; }
+
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 500; }
+  input[type="number"], input[type="text"], input[type="url"], select, textarea {
+    width: 100%; padding: 9px 11px; background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text); font-size: 13px; outline: none;
+    transition: border-color .15s; font-family: inherit;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  input[type="color"] { width: 100%; height: 36px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; padding: 3px; }
+
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .row4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px; }
+  @media (max-width: 700px) { .row2, .row3, .row4 { grid-template-columns: 1fr; } }
+
+  /* Suppliers — bigger cards now */
+  .suppliers { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  @media (max-width: 950px) { .suppliers { grid-template-columns: 1fr; } }
+  .supplier {
+    background: var(--panel-2); border: 2px solid var(--border); border-radius: 10px; padding: 14px;
+    transition: border-color .15s, box-shadow .15s; cursor: pointer; position: relative;
+  }
+  .supplier.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(255,107,53,.2); }
+  .supplier .sup-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .supplier .tier-badge { font-size: 10px; padding: 3px 8px; border-radius: 999px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+  .tier-basic { background: #475569; color: white; }
+  .tier-standard { background: #0891b2; color: white; }
+  .tier-premium { background: linear-gradient(135deg, #f59e0b, #d97706); color: white; }
+  .tier-exclusive { background: linear-gradient(135deg, #1f2937, #000000); color: #ffd700; border: 1px solid #ffd700; }
+  .supplier .sup-active { font-size: 11px; color: var(--muted); }
+  .supplier.active .sup-active { color: var(--accent); font-weight: 600; }
+  .supplier input, .supplier select, .supplier textarea { background: var(--panel-3); }
+  .supplier .sup-photo { width: 100%; aspect-ratio: 1/1; background: var(--panel-3); border: 1px dashed var(--border); border-radius: 8px; display: grid; place-items: center; margin-bottom: 8px; position: relative; overflow: hidden; cursor: pointer; }
+  .supplier .sup-photo img { width: 100%; height: 100%; object-fit: contain; }
+  .supplier .sup-photo .ph-empty { font-size: 11px; color: var(--muted); text-align: center; padding: 8px; }
+  .supplier .sup-photo input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .supplier .sup-photo .photo-remove { position: absolute; top: 4px; right: 4px; background: var(--bad); color: white; border: none; border-radius: 4px; width: 20px; height: 20px; cursor: pointer; font-size: 12px; line-height: 1; display: grid; place-items: center; z-index: 2; }
+  .supplier .label-mini { font-size: 10px; color: var(--muted); margin: 8px 0 3px 0; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .supplier .price-input { font-size: 16px; font-weight: 700; padding: 10px 12px; }
+
+  /* Areas count */
+  .areas-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .area-btn {
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+    padding: 14px 8px; border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: 600;
+    transition: all .15s; text-align: center;
+  }
+  .area-btn:hover { color: var(--text); border-color: var(--muted-2); }
+  .area-btn.active { background: var(--accent); color: #1a1a1a; border-color: var(--accent); }
+  .area-btn .price { display: block; font-size: 11px; opacity: .8; margin-top: 2px; font-weight: 500; }
+
+  /* Per-area configs */
+  .areas-config { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+  .area-card { background: var(--panel-2); border: 1px solid var(--border-soft); border-radius: 10px; padding: 14px; }
+  .area-card .area-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .area-card .area-label { font-size: 13px; font-weight: 700; color: var(--accent); }
+  .area-card .area-price { font-size: 12px; color: var(--accent-2); font-weight: 600; }
+  .area-card .area-body { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; align-items: end; }
+  @media (max-width: 700px) { .area-card .area-body { grid-template-columns: 1fr; } }
+  .area-card input, .area-card select { background: var(--panel-3); padding: 8px 10px; font-size: 13px; }
+  .height-row { display: grid; grid-template-columns: 1fr 60px; gap: 6px; align-items: center; }
+  .height-row input[type="number"] { text-align: center; padding: 6px 4px; }
+  .upload-zone {
+    border: 1px dashed var(--border); border-radius: 8px; padding: 8px; text-align: center;
+    background: var(--panel-3); cursor: pointer; font-size: 12px; color: var(--muted);
+    position: relative; min-height: 44px; display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .upload-zone:hover { border-color: var(--accent); color: var(--accent); }
+  .upload-zone.has-img { padding: 4px; }
+  .upload-zone img { max-height: 36px; max-width: 100%; object-fit: contain; }
+  .upload-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .img-remove { position: absolute; top: 2px; right: 2px; background: var(--bad); color: white; border: none; border-radius: 4px; width: 18px; height: 18px; cursor: pointer; font-size: 12px; line-height: 1; display: grid; place-items: center; }
+
+  /* Customer */
+  .customer-types { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  @media (max-width: 700px) { .customer-types { grid-template-columns: 1fr 1fr; } }
+  .cust-btn {
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+    padding: 12px 8px; border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 600;
+    transition: all .15s; text-align: center;
+  }
+  .cust-btn:hover { color: var(--text); }
+  .cust-btn.active { background: var(--accent); color: #1a1a1a; border-color: var(--accent); }
+  .cust-btn .margin-tag { display: block; font-size: 11px; opacity: .8; margin-top: 2px; font-weight: 500; }
+
+  /* Price box */
+  .price-box {
+    background: linear-gradient(135deg, rgba(255,107,53,.10), rgba(255,184,77,.04));
+    border: 1px solid rgba(255,107,53,.30); border-radius: var(--radius); padding: 20px; margin-bottom: 16px;
+  }
+  .price-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+  .price-main { font-size: 42px; font-weight: 800; letter-spacing: -.02em; line-height: 1; margin-top: 4px; }
+  .price-vat { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .price-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.08); }
+  .price-grid > div { font-size: 12px; color: var(--muted); }
+  .price-grid strong { display: block; color: var(--text); font-size: 18px; margin-top: 2px; font-weight: 700; }
+
+  /* Breakdown */
+  .breakdown { font-size: 13px; }
+  .breakdown .row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dashed var(--border); }
+  .breakdown .row:last-child { border-bottom: none; }
+  .breakdown .row .left { color: var(--muted); }
+  .breakdown .row .right { font-weight: 600; }
+  .breakdown .row.total { border-top: 2px solid var(--border); border-bottom: none; margin-top: 6px; padding-top: 12px; font-size: 15px; }
+  .breakdown .row.total .right { color: var(--accent); }
+
+  /* Comparison */
+  .compare-row {
+    display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center;
+    padding: 10px 12px; border-radius: 8px; background: var(--panel-2); margin-bottom: 6px;
+    border: 1px solid transparent; font-size: 13px; cursor: pointer;
+  }
+  .compare-row.best { border-color: var(--good); background: rgba(52,211,153,.05); }
+  .compare-row.active { border-color: var(--accent); }
+  .compare-row .name { font-weight: 600; }
+  .compare-row .name .tag { font-size: 10px; padding: 2px 6px; border-radius: 4px; margin-left: 6px; font-weight: 700; }
+  .compare-row .name .tag.best { background: var(--good); color: #0a1a14; }
+  .compare-row .name .tag.active { background: var(--accent); color: #1a1a1a; }
+  .compare-row .per-piece { color: var(--muted); font-size: 12px; }
+  .compare-row .total-c { font-weight: 700; }
+
+  /* Mockup */
+  .mockup-controls { display: flex; gap: 12px; margin-bottom: 12px; align-items: center; flex-wrap: wrap; }
+  .mockup-controls .ctl { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .mockup-controls .ctl input[type="color"] { width: 30px; height: 30px; padding: 2px; }
+  .view-tabs { display: flex; gap: 4px; background: var(--panel-2); padding: 3px; border-radius: 8px; }
+  .view-tab { background: transparent; border: none; padding: 6px 12px; color: var(--muted); cursor: pointer; border-radius: 6px; font-size: 12px; font-weight: 600; }
+  .view-tab.active { background: var(--accent); color: #1a1a1a; }
+
+  .mockup-canvas {
+    position: relative; background: #f5f5f5; border-radius: 10px; overflow: hidden;
+    aspect-ratio: 3 / 3.4; max-width: 480px; margin: 0 auto;
+    box-shadow: 0 2px 8px rgba(0,0,0,.15);
+    user-select: none; -webkit-user-select: none;
+  }
+  .mockup-canvas .bg-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+  .mockup-canvas .bg-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .mockup-canvas .graphic {
+    position: absolute; cursor: move; aspect-ratio: 1/1;
+    transform: translate(-50%, -50%);
+    display: grid; place-items: center;
+    transition: filter .1s, box-shadow .1s;
+  }
+  .mockup-canvas .graphic:hover { filter: brightness(1.05); }
+  .mockup-canvas .graphic.dragging { z-index: 10; cursor: grabbing; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+  .mockup-canvas .graphic.selected { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mockup-canvas .graphic img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+  .mockup-canvas .graphic .placeholder {
+    width: 100%; height: 100%; border: 2px dashed #ff6b35; background: rgba(255,107,53,.12);
+    border-radius: 4px; display: grid; place-items: center; color: #ff6b35; font-size: 11px; font-weight: 700;
+    text-align: center; padding: 4px; line-height: 1.2;
+  }
+  .drag-hint { font-size: 11px; color: var(--muted); margin-top: 8px; text-align: center; font-style: italic; }
+
+  /* Advanced */
+  details { margin-top: 10px; }
+  details summary {
+    cursor: pointer; font-size: 13px; color: var(--muted); padding: 10px 14px;
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+    list-style: none; display: flex; align-items: center; justify-content: space-between;
+  }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::after { content: "▾"; transition: transform .15s; }
+  details[open] summary::after { transform: rotate(180deg); }
+  details summary:hover { color: var(--text); border-color: var(--muted-2); }
+  details .advanced-body { padding: 14px; background: var(--panel-2); border: 1px solid var(--border); border-top: none; border-radius: 0 0 8px 8px; margin-top: -1px; }
+
+  table.tier { width: 100%; font-size: 12px; border-collapse: collapse; }
+  table.tier th, table.tier td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+  table.tier th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  table.tier td input[type="number"] { padding: 6px 8px; font-size: 13px; max-width: 90px; }
+  table.tier tr.active td { color: var(--accent-2); background: rgba(255,107,53,.06); }
+
+  .hint { background: rgba(96,165,250,.08); border: 1px solid rgba(96,165,250,.25); border-radius: 8px; padding: 10px 12px; font-size: 12px; color: var(--info); margin-top: 10px; line-height: 1.5; }
+
+  .actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  button.primary { background: var(--accent); color: #1a1a1a; border: none; padding: 10px 16px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 14px; }
+  button.primary:hover { filter: brightness(1.05); }
+  button.ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); padding: 9px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+  button.ghost:hover { color: var(--text); border-color: var(--accent); }
+
+  .client-input { width: 100%; padding: 10px 12px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 14px; outline: none; }
+
+  /* Modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none; align-items: flex-start; justify-content: center; z-index: 100; padding: 20px; overflow: auto; }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: white; color: #1a1a1a; max-width: 1100px; width: 100%; border-radius: 14px;
+    padding: 32px; box-shadow: 0 20px 60px rgba(0,0,0,.4); position: relative;
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+    margin: auto;
+  }
+  .modal-close { position: absolute; top: 12px; right: 12px; background: #f0f0f0; border: none; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-size: 18px; z-index: 5; }
+  .modal-actions { position: sticky; bottom: -32px; background: white; padding: 16px 0; margin: 20px -32px -32px -32px; padding-left: 32px; padding-right: 32px; border-top: 1px solid #eee; display: flex; gap: 10px; flex-wrap: wrap; }
+
+  /* OFFER (inside modal) */
+  .offer { font-family: -apple-system, "Inter", sans-serif; color: #1a1a1a; background: white; }
+  .offer-head { display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 16px; border-bottom: 2px solid #ff6b35; margin-bottom: 24px; }
+  .offer-brand { display: flex; align-items: center; gap: 10px; }
+  .offer-logo { width: 44px; height: 44px; border-radius: 10px; background: linear-gradient(135deg, #ff6b35, #ffb84d); display: grid; place-items: center; font-weight: 900; color: #1a1a1a; font-size: 18px; }
+  .offer-title { font-size: 22px; font-weight: 800; margin: 0; }
+  .offer-sub { font-size: 12px; color: #888; margin-top: 2px; }
+  .offer-meta { text-align: right; font-size: 12px; color: #555; }
+  .offer-meta strong { color: #1a1a1a; }
+  .offer h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #888; margin: 0 0 12px 0; font-weight: 700; }
+
+  /* Variant cards */
+  .variants { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 24px; }
+  @media (max-width: 800px) { .variants { grid-template-columns: 1fr; } }
+  .variant {
+    border: 2px solid #e5e7eb; border-radius: 12px; padding: 16px;
+    display: flex; flex-direction: column; gap: 10px;
+    background: white; position: relative; transition: all .15s;
+  }
+  .variant.recommended { border-color: #ff6b35; box-shadow: 0 4px 16px rgba(255,107,53,.18); }
+  .variant.recommended::before {
+    content: 'NAŠE DOPORUČENÍ'; position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+    background: #ff6b35; color: white; padding: 3px 12px; border-radius: 999px;
+    font-size: 10px; font-weight: 800; letter-spacing: .06em;
+  }
+  .variant-mockup { aspect-ratio: 3 / 3.4; background: #f7f7f7; border-radius: 8px; position: relative; overflow: hidden; }
+  .variant-mockup img.bg, .variant-mockup svg.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .variant-mockup .graphic-static { position: absolute; transform: translate(-50%, -50%); aspect-ratio: 1/1; }
+  .variant-mockup .graphic-static img { width: 100%; height: 100%; object-fit: contain; }
+  .variant-tier-line { display: flex; align-items: center; justify-content: space-between; }
+  .variant-tier-line .v-tier { font-size: 10px; padding: 3px 8px; border-radius: 999px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: white; }
+  .variant-name { font-size: 16px; font-weight: 800; margin: 0; }
+  .variant-code { font-size: 11px; color: #888; font-family: monospace; }
+  .variant-specs { font-size: 12px; color: #555; }
+  .variant-specs div { padding: 4px 0; border-bottom: 1px solid #f0f0f0; display: flex; justify-content: space-between; gap: 8px; }
+  .variant-specs div:last-child { border-bottom: none; }
+  .variant-specs .l { color: #888; }
+  .variant-specs .v { font-weight: 600; color: #1a1a1a; text-align: right; }
+  .variant-price-box { margin-top: auto; padding-top: 12px; border-top: 2px dashed #eee; text-align: center; }
+  .variant-price-box .vp-label { font-size: 11px; color: #888; }
+  .variant-price-box .vp-per { font-size: 12px; color: #555; margin-top: 2px; }
+  .variant-price-box .vp-total { font-size: 22px; font-weight: 800; color: #ff6b35; margin-top: 6px; }
+  .variant-price-box .vp-sub { font-size: 11px; color: #888; }
+
+  /* Spec section */
+  .offer-config { background: #fafafa; border-radius: 10px; padding: 16px; margin-bottom: 20px; }
+  .offer-config-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  @media (max-width: 700px) { .offer-config-grid { grid-template-columns: 1fr; } }
+  .offer-config table { width: 100%; font-size: 13px; }
+  .offer-config td { padding: 5px 0; border-bottom: 1px solid #eee; }
+  .offer-config td:last-child { text-align: right; font-weight: 600; }
+
+  .offer-foot { font-size: 11px; color: #888; text-align: center; padding-top: 16px; border-top: 1px solid #eee; margin-top: 20px; }
+  .offer-foot strong { color: #1a1a1a; }
+
+  footer { margin-top: 30px; text-align: center; color: var(--muted-2); font-size: 12px; }
+</style>
+</head>
+<body class="mode-quick">
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="logo">S</div>
+      <div>
+        <h1>Kalkulačka potisk + textil</h1>
+        <div class="sub" id="modeSub">Rychlý výpočet ceny</div>
+      </div>
+    </div>
+    <div class="mode-toggle" id="modeToggle">
+      <button data-mode="quick" class="active"><span class="mode-icon">⚡</span> Rychlá</button>
+      <button data-mode="full"><span class="mode-icon">📤</span> Plná pro klienta</button>
+    </div>
+  </header>
+
+  <div class="grid">
+
+    <!-- LEFT: INPUTS -->
+    <div>
+
+      <!-- Step 1: Suppliers (expanded with specs) -->
+      <div class="card">
+        <h2><span class="step">1</span> Dodavatelé / varianty textilu</h2>
+        <div class="suppliers" id="suppliers"></div>
+        <div class="hint full-only">Pro každou variantu vyplňte specifikaci a nahrajte fotku textilu (z webu dodavatele). V nabídce pro klienta se zobrazí všechny 3 varianty vedle sebe — klient si vybere podle ceny a kvality.</div>
+        <div class="hint quick-only">Klikem vyberte dodavatele pro rychlý výpočet. Pro plnou specifikaci a klientskou nabídku přepněte na <strong>Plnou kalkulačku</strong> nahoře.</div>
+      </div>
+
+      <!-- Step 2: Areas count -->
+      <div class="card">
+        <h2><span class="step">2</span> Počet potisknutých ploch</h2>
+        <div class="areas-row" id="areasRow"></div>
+      </div>
+
+      <!-- Step 3: Configure each area -->
+      <div class="card">
+        <h2><span class="step">3</span> <span class="quick-only">Výška potisku na plochách</span><span class="full-only">Konfigurace ploch — pozice, výška, grafika</span></h2>
+        <div class="areas-config" id="areasConfig"></div>
+        <div class="hint">Cena potisku roste lineárně: <strong>5 cm = 15 Kč</strong> → <strong>50 cm = 100 Kč</strong>. <span class="full-only">Po nahrání grafiky ji ve vizualizaci můžete <strong>myší přetáhnout</strong> na přesnou pozici.</span></div>
+      </div>
+
+      <!-- Step 4: Quantity & customer -->
+      <div class="card">
+        <h2><span class="step">4</span> Zákazník a množství</h2>
+        <div class="row2">
+          <div>
+            <label>Počet kusů</label>
+            <input type="number" id="qty" value="1" min="1" step="1" />
+          </div>
+          <div>
+            <label>Sleva podle množství</label>
+            <div id="qtyTier" style="padding: 10px 12px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; font-size: 14px;">—</div>
+          </div>
+        </div>
+        <label style="margin-top: 14px;">Typ zákazníka</label>
+        <div class="customer-types" id="customerTypes"></div>
+        <div class="full-only">
+          <label style="margin-top: 14px;">Jméno klienta (volitelné — bude na nabídce)</label>
+          <input type="text" class="client-input" id="clientName" placeholder="např. Jan Novák / Firma s.r.o." />
+        </div>
+      </div>
+
+      <!-- Advanced -->
+      <details>
+        <summary>⚙️ Pokročilé nastavení — marže, slevy, DPH, ceny ploch</summary>
+        <div class="advanced-body">
+          <label style="margin-top: 0;">Marže podle typu zákazníka (násobek)</label>
+          <table class="tier" id="marginTable"></table>
+
+          <label style="margin-top: 16px;">Sleva podle množství</label>
+          <table class="tier" id="qtyTable"></table>
+
+          <div class="row2" style="margin-top: 16px;">
+            <div>
+              <label>DPH (násobek)</label>
+              <input type="number" id="vat" value="1.21" min="1" step="0.01" />
+            </div>
+            <div>
+              <label>Cena za 1 cm potisku (Kč)</label>
+              <input type="number" id="pricePerCm" value="1.889" min="0" step="0.001" />
+            </div>
+          </div>
+
+          <label style="margin-top: 16px;">Ceny ploch (Kč)</label>
+          <div class="row4">
+            <div><label style="font-size:11px;">1 plocha</label><input type="number" id="p1" value="50" /></div>
+            <div><label style="font-size:11px;">2 plochy</label><input type="number" id="p2" value="80" /></div>
+            <div><label style="font-size:11px;">3 plochy</label><input type="number" id="p3" value="110" /></div>
+            <div><label style="font-size:11px;">4 plochy</label><input type="number" id="p4" value="125" /></div>
+          </div>
+
+          <div class="actions">
+            <button class="ghost" onclick="resetDefaults()">Obnovit výchozí hodnoty</button>
+          </div>
+        </div>
+      </details>
+
+    </div>
+
+    <!-- RIGHT: RESULTS -->
+    <div>
+
+      <div class="price-box">
+        <div class="price-label">Cena 1 ks · vybraná varianta (<span id="selectedSupplierName">—</span>)</div>
+        <div class="price-main" id="perPiece">0 Kč</div>
+        <div class="price-vat" id="perPieceNoVat">0 Kč bez DPH</div>
+        <div class="price-grid">
+          <div>Celkem za zakázku<strong id="totalWithVat">0 Kč</strong><span style="font-size:11px;">s DPH</span></div>
+          <div>Celkem bez DPH<strong id="totalNoVat">0 Kč</strong><span style="font-size:11px;">k fakturaci B2B</span></div>
+        </div>
+      </div>
+
+      <!-- Visualization -->
+      <div class="card full-only">
+        <h2>👕 Vizualizace — přetáhněte grafiku na místo</h2>
+        <div class="mockup-controls">
+          <div class="view-tabs" id="viewTabs">
+            <button class="view-tab active" data-view="front">Přední</button>
+            <button class="view-tab" data-view="back">Zadní</button>
+            <button class="view-tab" data-view="leftSleeve">L. rukáv</button>
+            <button class="view-tab" data-view="rightSleeve">P. rukáv</button>
+          </div>
+          <div class="ctl">
+            <label style="margin:0;">Barva (pro SVG fallback):</label>
+            <input type="color" id="shirtColor" value="#ffffff" />
+          </div>
+        </div>
+        <div class="mockup-canvas" id="mockupCanvas"></div>
+        <div class="drag-hint">💡 Klikněte na grafiku a táhněte myší / prstem na přesné místo</div>
+      </div>
+
+      <!-- Breakdown -->
+      <div class="card">
+        <h2>📊 Rozpad kalkulace · 1 ks (interní)</h2>
+        <div class="breakdown" id="breakdown"></div>
+      </div>
+
+      <!-- Comparison -->
+      <div class="card">
+        <h2>🔄 Porovnání variant (interní)</h2>
+        <div id="compare"></div>
+      </div>
+
+      <!-- Actions -->
+      <div class="actions">
+        <button class="primary full-only" onclick="openOfferModal()">📤 Vytvořit nabídku pro klienta (všechny 3 varianty)</button>
+        <button class="ghost" onclick="copyOffer()">📋 Kopírovat text výpočtu</button>
+      </div>
+
+    </div>
+
+  </div>
+
+  <footer>© Suorigo · interní kalkulačka</footer>
+</div>
+
+<!-- OFFER MODAL -->
+<div class="modal-overlay" id="offerModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeOfferModal()">×</button>
+    <div id="offerContent" class="offer"></div>
+    <div class="modal-actions">
+      <button class="primary" onclick="exportOfferImage()">💾 Stáhnout jako obrázek (PNG)</button>
+      <button class="ghost" onclick="printOffer()">🖨️ Tisk / Uložit jako PDF</button>
+      <button class="ghost" onclick="closeOfferModal()">Zavřít</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============ CONFIG ============
+const DEFAULTS = {
+  suppliers: [
+    {
+      name: 'Roly Dogo Premium',
+      code: 'CA6502',
+      tier: 'standard',
+      tierLabel: 'Standard',
+      material: '100% bavlna (ring-spun)',
+      weight: 190,
+      certs: 'Oeko-Tex Standard 100',
+      productUrl: 'https://www.roly.eu/model_CA6502',
+      photoFront: null,
+      photoBack: null,
+      price: 61,
+      notes: 'Nejběžnější tričko — výborný poměr cena/kvalita.'
+    },
+    {
+      name: 'Native Spirit NS300',
+      code: 'NS300',
+      tier: 'premium',
+      tierLabel: 'Premium',
+      material: '100% organická bavlna',
+      weight: 180,
+      certs: 'GOTS, Fair Wear, PETA Approved Vegan',
+      productUrl: 'https://www.nativespirit-ns.com/en/ns300.html',
+      photoFront: null,
+      photoBack: null,
+      price: 100,
+      notes: 'Eko premium — udržitelný materiál, certifikace.'
+    },
+    {
+      name: 'Tee Jays Sof Tee',
+      code: '8000',
+      tier: 'exclusive',
+      tierLabel: 'Exclusive',
+      material: '100% česaná ring-spun bavlna',
+      weight: 185,
+      certs: 'Oeko-Tex Standard 100',
+      productUrl: 'https://www.teejays.com/',
+      photoFront: null,
+      photoBack: null,
+      price: 180,
+      notes: 'Prémiová dánská značka — heavyweight kvalita, jemný omak.'
+    }
+  ],
+  areaPrices: { 1: 50, 2: 80, 3: 110, 4: 125 },
+  heightMin: 5, heightMax: 50,
+  priceAtMin: 15, priceAtMax: 100,
+  pricePerCm: (100 - 15) / (50 - 5),
+  customerTypes: [
+    { id: 'rodina', label: 'Rodina', margin: 1.10, note: 'rodina/přátelé' },
+    { id: 'vip',    label: 'VIP',    margin: 1.40, note: 'stálý zákazník' },
+    { id: 'b2b',    label: 'B2B',    margin: 1.30, note: 'firma/dealer' },
+    { id: 'noname', label: 'Noname', margin: 1.60, note: 'jednorázová zakázka' }
+  ],
+  qtyTiers: [
+    { min: 1,   max: 9,    discount: 0.00, label: '1–9 ks' },
+    { min: 10,  max: 29,   discount: 0.05, label: '10–29 ks' },
+    { min: 30,  max: 99,   discount: 0.10, label: '30–99 ks' },
+    { min: 100, max: 9999, discount: 0.15, label: '100+ ks' }
+  ],
+  vat: 1.21,
+  defaultAreas: 1,
+  defaultSupplier: 0,
+  defaultCustomer: 'noname',
+  positions: [
+    { id: 'front',       label: 'Přední strana',  view: 'front',       defX: 0.50, defY: 0.42 },
+    { id: 'back',        label: 'Zadní strana',   view: 'back',        defX: 0.50, defY: 0.42 },
+    { id: 'leftChest',   label: 'Levá hruď',      view: 'front',       defX: 0.34, defY: 0.27 },
+    { id: 'rightChest',  label: 'Pravá hruď',     view: 'front',       defX: 0.66, defY: 0.27 },
+    { id: 'leftSleeve',  label: 'Levý rukáv',     view: 'leftSleeve',  defX: 0.50, defY: 0.45 },
+    { id: 'rightSleeve', label: 'Pravý rukáv',    view: 'rightSleeve', defX: 0.50, defY: 0.45 }
+  ]
+};
+
+// Estimate: t-shirt body fills ~78% of canvas height, real body height ~70cm
+// → 1cm ≈ canvasHeight * 0.78 / 70 = 1.114% of canvas height
+const CM_TO_PCT = 0.78 / 70 * 100; // ≈ 1.114
+
+// ============ STATE ============
+const state = {
+  mode: 'quick',
+  suppliers: structuredClone(DEFAULTS.suppliers),
+  areaPrices: { ...DEFAULTS.areaPrices },
+  pricePerCm: DEFAULTS.pricePerCm,
+  customerTypes: structuredClone(DEFAULTS.customerTypes),
+  qtyTiers: structuredClone(DEFAULTS.qtyTiers),
+  vat: DEFAULTS.vat,
+  selectedSupplier: DEFAULTS.defaultSupplier,
+  areas: DEFAULTS.defaultAreas,
+  qty: 1,
+  customer: DEFAULTS.defaultCustomer,
+  clientName: '',
+  shirtColor: '#ffffff',
+  currentView: 'front',
+  areaConfig: [
+    { position: 'front',       height: 25, image: null, imageName: '', offsetX: 0.50, offsetY: 0.42 },
+    { position: 'back',        height: 30, image: null, imageName: '', offsetX: 0.50, offsetY: 0.42 },
+    { position: 'leftSleeve',  height: 8,  image: null, imageName: '', offsetX: 0.50, offsetY: 0.45 },
+    { position: 'rightSleeve', height: 8,  image: null, imageName: '', offsetX: 0.50, offsetY: 0.45 }
+  ]
+};
+
+// ============ HELPERS ============
+const fmt = (n) => new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 0 }).format(Math.round(n)) + ' Kč';
+const fmtPct = (n) => (n * 100).toFixed(0) + ' %';
+const heightPrice = (h) => {
+  const c = Math.max(DEFAULTS.heightMin, Math.min(DEFAULTS.heightMax, h));
+  return DEFAULTS.priceAtMin + (c - DEFAULTS.heightMin) * state.pricePerCm;
+};
+const currentQtyTier = () => state.qtyTiers.find(t => state.qty >= t.min && state.qty <= t.max) || state.qtyTiers[0];
+const currentCustomer = () => state.customerTypes.find(c => c.id === state.customer) || state.customerTypes[0];
+const positionDef = (id) => DEFAULTS.positions.find(p => p.id === id);
+const positionLabel = (id) => (positionDef(id) || {}).label || id;
+const positionView = (id) => (positionDef(id) || {}).view || 'front';
+const tierClass = (t) => 'tier-' + (t || 'standard');
+
+// ============ RENDER: SUPPLIERS ============
+function renderSuppliers() {
+  const root = document.getElementById('suppliers');
+  root.innerHTML = '';
+  state.suppliers.forEach((s, i) => {
+    const active = state.selectedSupplier === i;
+    const div = document.createElement('div');
+    div.className = 'supplier' + (active ? ' active' : '');
+    div.innerHTML = `
+      <div class="sup-top">
+        <span class="tier-badge ${tierClass(s.tier)}">${s.tierLabel || s.tier}</span>
+        <span class="sup-active">${active ? '✓ vybráno' : 'klikni pro výběr'}</span>
+      </div>
+
+      <div class="sup-photo full-only" data-sup-photo="${i}">
+        ${s.photoFront
+          ? `<img src="${s.photoFront}" alt="" /><button class="photo-remove" data-photo-remove="${i}" title="Odstranit foto">×</button>`
+          : `<div class="ph-empty">📷 Klik pro<br/>nahrání foto textilu</div>`}
+        <input type="file" accept="image/*" data-sup-file="${i}" />
+      </div>
+
+      <div class="label-mini">Název produktu</div>
+      <input type="text" data-f="name" data-i="${i}" value="${s.name || ''}" placeholder="Roly Dogo Premium" />
+
+      <div class="full-only">
+        <div class="row2" style="margin-top:6px;">
+          <div>
+            <div class="label-mini">Kód modelu</div>
+            <input type="text" data-f="code" data-i="${i}" value="${s.code || ''}" placeholder="CA6502" />
+          </div>
+          <div>
+            <div class="label-mini">Tier</div>
+            <select data-f="tier" data-i="${i}">
+              <option value="basic" ${s.tier==='basic'?'selected':''}>Základ</option>
+              <option value="standard" ${s.tier==='standard'?'selected':''}>Standard</option>
+              <option value="premium" ${s.tier==='premium'?'selected':''}>Premium</option>
+              <option value="exclusive" ${s.tier==='exclusive'?'selected':''}>Exclusive</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="label-mini">Materiál</div>
+        <input type="text" data-f="material" data-i="${i}" value="${s.material || ''}" placeholder="100% bavlna" />
+
+        <div class="row2" style="margin-top:6px;">
+          <div>
+            <div class="label-mini">Gramáž (g/m²)</div>
+            <input type="number" data-f="weight" data-i="${i}" value="${s.weight || ''}" min="0" />
+          </div>
+          <div>
+            <div class="label-mini">Cena nákup (Kč)</div>
+            <input type="number" data-f="price" data-i="${i}" value="${s.price || 0}" class="price-input" />
+          </div>
+        </div>
+
+        <div class="label-mini">Certifikace / poznámka</div>
+        <input type="text" data-f="certs" data-i="${i}" value="${s.certs || ''}" placeholder="GOTS, Oeko-Tex…" />
+
+        <div class="label-mini">Odkaz na produkt (volitelný)</div>
+        <input type="url" data-f="productUrl" data-i="${i}" value="${s.productUrl || ''}" placeholder="https://…" />
+      </div>
+
+      <div class="quick-only">
+        <div class="label-mini">Cena nákup (Kč)</div>
+        <input type="number" data-f="price" data-i="${i}" value="${s.price || 0}" class="price-input" />
+      </div>
+    `;
+    div.addEventListener('click', (e) => {
+      if (['INPUT','SELECT','TEXTAREA','BUTTON'].includes(e.target.tagName)) return;
+      if (e.target.closest('.sup-photo')) return;
+      state.selectedSupplier = i;
+      renderSuppliers();
+      recalc();
+      renderMockup();
+    });
+    root.appendChild(div);
+  });
+
+  // Field inputs
+  root.querySelectorAll('input[data-f], select[data-f]').forEach(inp => {
+    inp.addEventListener('input', e => {
+      const i = +e.target.dataset.i;
+      const f = e.target.dataset.f;
+      let v = e.target.value;
+      if (f === 'weight' || f === 'price') v = parseFloat(v) || 0;
+      state.suppliers[i][f] = v;
+      if (f === 'tier') {
+        // Update tierLabel
+        state.suppliers[i].tierLabel = { basic: 'Základ', standard: 'Standard', premium: 'Premium', exclusive: 'Exclusive' }[v] || v;
+        renderSuppliers();
+      }
+      recalc();
+    });
+  });
+
+  // Photo upload
+  root.querySelectorAll('input[data-sup-file]').forEach(inp => {
+    inp.addEventListener('change', e => {
+      const i = +e.target.dataset.supFile;
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        state.suppliers[i].photoFront = ev.target.result;
+        renderSuppliers();
+        renderMockup();
+      };
+      reader.readAsDataURL(file);
+    });
+  });
+
+  // Photo remove
+  root.querySelectorAll('button[data-photo-remove]').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const i = +e.target.dataset.photoRemove;
+      state.suppliers[i].photoFront = null;
+      renderSuppliers();
+      renderMockup();
+    });
+  });
+}
+
+// ============ RENDER: AREAS COUNT ============
+function renderAreas() {
+  const root = document.getElementById('areasRow');
+  root.innerHTML = '';
+  [1, 2, 3, 4].forEach(n => {
+    const btn = document.createElement('button');
+    btn.className = 'area-btn' + (state.areas === n ? ' active' : '');
+    btn.innerHTML = `${n} ${n === 1 ? 'plocha' : 'plochy'}<span class="price">${state.areaPrices[n]} Kč</span>`;
+    btn.addEventListener('click', () => {
+      state.areas = n;
+      renderAreas();
+      renderAreaConfigs();
+      recalc();
+      renderMockup();
+    });
+    root.appendChild(btn);
+  });
+}
+
+// ============ RENDER: AREA CONFIGS ============
+function renderAreaConfigs() {
+  const root = document.getElementById('areasConfig');
+  root.innerHTML = '';
+  for (let i = 0; i < state.areas; i++) {
+    const cfg = state.areaConfig[i];
+    const card = document.createElement('div');
+    card.className = 'area-card';
+    const posOptions = DEFAULTS.positions.map(p =>
+      `<option value="${p.id}" ${cfg.position === p.id ? 'selected' : ''}>${p.label}</option>`
+    ).join('');
+    card.innerHTML = `
+      <div class="area-head">
+        <div class="area-label">Plocha ${i + 1}<span class="full-only" style="font-size:11px;color:var(--muted);font-weight:500;margin-left:8px;">· ${positionLabel(cfg.position)}</span></div>
+        <div class="area-price">${fmt(heightPrice(cfg.height))}</div>
+      </div>
+      <div class="area-body">
+        <div class="full-only">
+          <label>Pozice na textilu</label>
+          <select data-pos="${i}">${posOptions}</select>
+        </div>
+        <div style="grid-column: span 1;">
+          <label>Výška potisku</label>
+          <div class="height-row">
+            <input type="range" min="${DEFAULTS.heightMin}" max="${DEFAULTS.heightMax}" value="${cfg.height}" data-h="${i}" />
+            <input type="number" min="${DEFAULTS.heightMin}" max="${DEFAULTS.heightMax}" value="${cfg.height}" data-hn="${i}" />
+          </div>
+        </div>
+        <div class="full-only">
+          <label>Grafika</label>
+          <div class="upload-zone ${cfg.image ? 'has-img' : ''}" data-upload="${i}">
+            ${cfg.image
+              ? `<img src="${cfg.image}" alt=""/><button class="img-remove" data-remove="${i}" title="Odstranit">×</button>`
+              : `📎 Nahrát grafiku`}
+            <input type="file" accept="image/*" data-file="${i}" />
+          </div>
+        </div>
+      </div>
+    `;
+    root.appendChild(card);
+  }
+
+  root.querySelectorAll('select[data-pos]').forEach(sel => {
+    sel.addEventListener('change', e => {
+      const i = +e.target.dataset.pos;
+      state.areaConfig[i].position = e.target.value;
+      const def = positionDef(e.target.value);
+      if (def) {
+        state.areaConfig[i].offsetX = def.defX;
+        state.areaConfig[i].offsetY = def.defY;
+      }
+      state.currentView = positionView(e.target.value);
+      updateViewTabs();
+      renderMockup();
+      recalc();
+    });
+  });
+  root.querySelectorAll('input[data-h]').forEach(inp => {
+    inp.addEventListener('input', e => {
+      const i = +e.target.dataset.h;
+      state.areaConfig[i].height = parseFloat(e.target.value);
+      renderAreaConfigs();
+      recalc();
+      renderMockup();
+    });
+  });
+  root.querySelectorAll('input[data-hn]').forEach(inp => {
+    inp.addEventListener('input', e => {
+      const i = +e.target.dataset.hn;
+      let v = parseFloat(e.target.value);
+      if (isNaN(v)) v = DEFAULTS.heightMin;
+      v = Math.max(DEFAULTS.heightMin, Math.min(DEFAULTS.heightMax, v));
+      state.areaConfig[i].height = v;
+      renderAreaConfigs();
+      recalc();
+      renderMockup();
+    });
+  });
+  root.querySelectorAll('input[data-file]').forEach(inp => {
+    inp.addEventListener('change', e => {
+      const i = +e.target.dataset.file;
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        state.areaConfig[i].image = ev.target.result;
+        state.areaConfig[i].imageName = file.name;
+        renderAreaConfigs();
+        renderMockup();
+      };
+      reader.readAsDataURL(file);
+    });
+  });
+  root.querySelectorAll('button[data-remove]').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const i = +e.target.dataset.remove;
+      state.areaConfig[i].image = null;
+      state.areaConfig[i].imageName = '';
+      renderAreaConfigs();
+      renderMockup();
+    });
+  });
+}
+
+// ============ RENDER: CUSTOMER ============
+function renderCustomerTypes() {
+  const root = document.getElementById('customerTypes');
+  root.innerHTML = '';
+  state.customerTypes.forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'cust-btn' + (state.customer === c.id ? ' active' : '');
+    btn.innerHTML = `${c.label}<span class="margin-tag">marže × ${c.margin.toFixed(2)}</span>`;
+    btn.title = c.note;
+    btn.addEventListener('click', () => {
+      state.customer = c.id;
+      renderCustomerTypes();
+      recalc();
+    });
+    root.appendChild(btn);
+  });
+}
+
+function renderMarginTable() {
+  const t = document.getElementById('marginTable');
+  t.innerHTML = `<thead><tr><th>Typ zákazníka</th><th>Popis</th><th>Marže (×)</th></tr></thead>`;
+  const tb = document.createElement('tbody');
+  state.customerTypes.forEach(c => {
+    const tr = document.createElement('tr');
+    if (c.id === state.customer) tr.className = 'active';
+    tr.innerHTML = `
+      <td><strong>${c.label}</strong></td>
+      <td style="color:var(--muted);">${c.note}</td>
+      <td><input type="number" min="1" step="0.01" value="${c.margin}" data-margin="${c.id}" /></td>
+    `;
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb);
+  t.querySelectorAll('input[data-margin]').forEach(inp => {
+    inp.addEventListener('input', e => {
+      const c = state.customerTypes.find(x => x.id === e.target.dataset.margin);
+      c.margin = parseFloat(e.target.value) || 1;
+      renderCustomerTypes();
+      recalc();
+    });
+  });
+}
+
+function renderQtyTable() {
+  const t = document.getElementById('qtyTable');
+  t.innerHTML = `<thead><tr><th>Množství</th><th>Sleva</th></tr></thead>`;
+  const tb = document.createElement('tbody');
+  const cur = currentQtyTier();
+  state.qtyTiers.forEach((tier, i) => {
+    const tr = document.createElement('tr');
+    if (tier === cur) tr.className = 'active';
+    tr.innerHTML = `
+      <td><strong>${tier.label}</strong></td>
+      <td><input type="number" min="0" max="1" step="0.01" value="${tier.discount}" data-tier="${i}" /> <span style="font-size:11px;color:var(--muted);">${fmtPct(tier.discount)}</span></td>
+    `;
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb);
+  t.querySelectorAll('input[data-tier]').forEach(inp => {
+    inp.addEventListener('input', e => {
+      const i = +e.target.dataset.tier;
+      state.qtyTiers[i].discount = parseFloat(e.target.value) || 0;
+      recalc();
+    });
+  });
+}
+
+// ============ CORE CALCULATION ============
+function calcForSupplier(supplierIdx) {
+  const sup = state.suppliers[supplierIdx];
+  const textilePrice = sup.price;
+  const areaBase = state.areaPrices[state.areas] || 0;
+
+  let heightSum = 0;
+  for (let i = 0; i < state.areas; i++) {
+    heightSum += heightPrice(state.areaConfig[i].height);
+  }
+
+  const printCost = areaBase + heightSum;
+  const baseCost = textilePrice + printCost;
+  const cust = currentCustomer();
+  const tier = currentQtyTier();
+  const withMargin = baseCost * cust.margin;
+  const withDiscount = withMargin * (1 - tier.discount);
+  const withVat = withDiscount * state.vat;
+
+  return {
+    textilePrice, areaBase, heightSum, printCost, baseCost,
+    margin: cust.margin, marginAmount: withMargin - baseCost,
+    discount: tier.discount, discountAmount: withMargin - withDiscount,
+    perPieceNoVat: withDiscount, perPieceVat: withVat,
+    totalNoVat: withDiscount * state.qty, totalVat: withVat * state.qty,
+    vat: state.vat, vatAmount: (withVat - withDiscount) * state.qty
+  };
+}
+
+// ============ RECALC ============
+function recalc() {
+  state.qty = Math.max(1, parseInt(document.getElementById('qty').value) || 1);
+  state.vat = parseFloat(document.getElementById('vat').value) || 1.21;
+  state.pricePerCm = parseFloat(document.getElementById('pricePerCm').value) || DEFAULTS.pricePerCm;
+  [1,2,3,4].forEach(n => {
+    state.areaPrices[n] = parseFloat(document.getElementById('p' + n).value) || 0;
+  });
+  const clientNameEl = document.getElementById('clientName');
+  if (clientNameEl) state.clientName = clientNameEl.value;
+
+  const tier = currentQtyTier();
+  document.getElementById('qtyTier').textContent = `${tier.label} · sleva ${fmtPct(tier.discount)}`;
+
+  const r = calcForSupplier(state.selectedSupplier);
+  const sup = state.suppliers[state.selectedSupplier];
+  document.getElementById('selectedSupplierName').textContent = sup.name || `Dodavatel ${state.selectedSupplier + 1}`;
+  document.getElementById('perPiece').textContent = fmt(r.perPieceVat);
+  document.getElementById('perPieceNoVat').textContent = fmt(r.perPieceNoVat) + ' bez DPH';
+  document.getElementById('totalWithVat').textContent = fmt(r.totalVat);
+  document.getElementById('totalNoVat').textContent = fmt(r.totalNoVat);
+
+  const cust = currentCustomer();
+  const heightsTxt = state.areaConfig.slice(0, state.areas)
+    .map((c) => `${positionLabel(c.position)}: ${c.height}cm = ${fmt(heightPrice(c.height))}`)
+    .join(' · ');
+  document.getElementById('breakdown').innerHTML = `
+    <div class="row"><span class="left">Nákupní cena textilu (${sup.name})</span><span class="right">${fmt(r.textilePrice)}</span></div>
+    <div class="row"><span class="left">Základ za ${state.areas} ${state.areas === 1 ? 'plochu' : 'plochy'}</span><span class="right">${fmt(r.areaBase)}</span></div>
+    <div class="row"><span class="left">Potisky podle výšky · ${heightsTxt}</span><span class="right">${fmt(r.heightSum)}</span></div>
+    <div class="row"><span class="left"><strong>Náklad celkem</strong></span><span class="right">${fmt(r.baseCost)}</span></div>
+    <div class="row"><span class="left">Marže (${cust.label} × ${r.margin.toFixed(2)})</span><span class="right">+ ${fmt(r.marginAmount)}</span></div>
+    ${r.discount > 0 ? `<div class="row"><span class="left">Množstevní sleva (${tier.label}, ${fmtPct(r.discount)})</span><span class="right" style="color:var(--good);">− ${fmt(r.discountAmount)}</span></div>` : ''}
+    <div class="row"><span class="left">DPH ${((state.vat - 1) * 100).toFixed(0)} %</span><span class="right">+ ${fmt(r.perPieceVat - r.perPieceNoVat)}</span></div>
+    <div class="row total"><span class="left">Cena 1 ks s DPH</span><span class="right">${fmt(r.perPieceVat)}</span></div>
+  `;
+
+  const results = state.suppliers.map((s, i) => ({ i, name: s.name, tier: s.tierLabel, res: calcForSupplier(i) }));
+  const bestIdx = results.reduce((b, c) => c.res.totalVat < results[b].res.totalVat ? c.i : b, 0);
+  const cmp = document.getElementById('compare');
+  cmp.innerHTML = '';
+  results.forEach(rr => {
+    const row = document.createElement('div');
+    let cls = 'compare-row';
+    if (rr.i === bestIdx) cls += ' best';
+    if (rr.i === state.selectedSupplier) cls += ' active';
+    const tags = [];
+    if (rr.i === bestIdx) tags.push('<span class="tag best">nejlevnější</span>');
+    if (rr.i === state.selectedSupplier) tags.push('<span class="tag active">vybrán</span>');
+    row.className = cls;
+    row.innerHTML = `
+      <div class="name">${rr.name} <span style="font-size:11px;color:var(--muted);">(${rr.tier})</span>${tags.join('')}</div>
+      <div class="per-piece">${fmt(rr.res.perPieceVat)}/ks</div>
+      <div class="total-c">${fmt(rr.res.totalVat)}</div>
+    `;
+    row.addEventListener('click', () => {
+      state.selectedSupplier = rr.i;
+      renderSuppliers();
+      recalc();
+      renderMockup();
+    });
+    cmp.appendChild(row);
+  });
+
+  renderMarginTable();
+  renderQtyTable();
+}
+
+// ============ SVG MOCKUP (fallback when no photo) ============
+function tshirtSvgBody(view, color) {
+  if (view === 'leftSleeve' || view === 'rightSleeve') {
+    return `<svg class="bg-svg" viewBox="0 0 300 340" xmlns="http://www.w3.org/2000/svg">
+      <path d="M 80 50 Q 80 30 110 30 L 190 30 Q 220 30 220 50 L 240 280 Q 240 305 215 305 L 85 305 Q 60 305 60 280 Z"
+        fill="${color}" stroke="#333" stroke-width="1.5" />
+    </svg>`;
+  }
+  const collar = view === 'back'
+    ? `<path d="M 120 30 Q 150 42 180 30" fill="none" stroke="#333" stroke-width="1.5"/>`
+    : `<path d="M 120 30 Q 150 55 180 30" fill="none" stroke="#333" stroke-width="1.5"/><path d="M 120 30 Q 150 55 180 30 L 180 30 L 120 30 Z" fill="rgba(0,0,0,0.05)"/>`;
+  return `<svg class="bg-svg" viewBox="0 0 300 340" xmlns="http://www.w3.org/2000/svg">
+    <path d="M 60 60 L 30 80 L 30 130 L 60 120 L 60 320 L 240 320 L 240 120 L 270 130 L 270 80 L 240 60
+             Q 210 30 180 30 L 120 30 Q 90 30 60 60 Z"
+      fill="${color}" stroke="#333" stroke-width="1.5"/>
+    ${collar}
+  </svg>`;
+}
+
+// ============ RENDER MOCKUP ============
+function renderMockup() {
+  state.shirtColor = document.getElementById('shirtColor').value;
+  const sup = state.suppliers[state.selectedSupplier];
+  const canvas = document.getElementById('mockupCanvas');
+  canvas.innerHTML = '';
+
+  // Background: photo or SVG
+  if (sup.photoFront && (state.currentView === 'front' || state.currentView === 'leftSleeve' || state.currentView === 'rightSleeve')) {
+    // For now use front photo for all front-side views and sleeve fallback
+    if (state.currentView === 'front') {
+      const img = document.createElement('img');
+      img.src = sup.photoFront;
+      img.className = 'bg-photo';
+      img.draggable = false;
+      canvas.appendChild(img);
+    } else {
+      canvas.innerHTML = tshirtSvgBody(state.currentView, state.shirtColor);
+    }
+  } else if (sup.photoBack && state.currentView === 'back') {
+    const img = document.createElement('img');
+    img.src = sup.photoBack;
+    img.className = 'bg-photo';
+    img.draggable = false;
+    canvas.appendChild(img);
+  } else {
+    canvas.innerHTML = tshirtSvgBody(state.currentView, state.shirtColor);
+  }
+
+  // Place graphics for areas matching the current view
+  for (let i = 0; i < state.areas; i++) {
+    const cfg = state.areaConfig[i];
+    if (positionView(cfg.position) !== state.currentView) continue;
+
+    const g = document.createElement('div');
+    g.className = 'graphic';
+    g.dataset.area = i;
+    const sizePct = cfg.height * CM_TO_PCT;
+    g.style.left = (cfg.offsetX * 100) + '%';
+    g.style.top = (cfg.offsetY * 100) + '%';
+    g.style.width = sizePct + '%';
+    if (cfg.image) {
+      g.innerHTML = `<img src="${cfg.image}" alt="" draggable="false" />`;
+    } else {
+      g.innerHTML = `<div class="placeholder">${positionLabel(cfg.position)}<br/>${cfg.height} cm</div>`;
+    }
+    makeDraggable(g, i, canvas);
+    canvas.appendChild(g);
+  }
+}
+
+function makeDraggable(el, areaIdx, container) {
+  let dragging = false, startX, startY, startLeft, startTop, rect;
+
+  const onStart = (clientX, clientY, ev) => {
+    dragging = true;
+    rect = container.getBoundingClientRect();
+    startX = clientX; startY = clientY;
+    startLeft = state.areaConfig[areaIdx].offsetX;
+    startTop = state.areaConfig[areaIdx].offsetY;
+    el.classList.add('dragging');
+    if (ev) ev.preventDefault();
+  };
+  const onMove = (clientX, clientY) => {
+    if (!dragging) return;
+    const dx = (clientX - startX) / rect.width;
+    const dy = (clientY - startY) / rect.height;
+    const nl = Math.max(0, Math.min(1, startLeft + dx));
+    const nt = Math.max(0, Math.min(1, startTop + dy));
+    state.areaConfig[areaIdx].offsetX = nl;
+    state.areaConfig[areaIdx].offsetY = nt;
+    el.style.left = (nl * 100) + '%';
+    el.style.top = (nt * 100) + '%';
+  };
+  const onEnd = () => {
+    if (dragging) { dragging = false; el.classList.remove('dragging'); }
+  };
+
+  el.addEventListener('mousedown', e => onStart(e.clientX, e.clientY, e));
+  document.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
+  document.addEventListener('mouseup', onEnd);
+
+  el.addEventListener('touchstart', e => {
+    if (e.touches.length === 1) { onStart(e.touches[0].clientX, e.touches[0].clientY, e); }
+  }, { passive: false });
+  document.addEventListener('touchmove', e => {
+    if (e.touches.length === 1) onMove(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
+  document.addEventListener('touchend', onEnd);
+}
+
+function updateViewTabs() {
+  document.querySelectorAll('.view-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.view === state.currentView);
+  });
+}
+
+// ============ OFFER MODAL — ALL 3 VARIANTS ============
+function buildVariantMockupHtml(supplier) {
+  // Show front view, with all front-side graphics positioned
+  const view = 'front';
+  let bg = '';
+  if (supplier.photoFront) {
+    bg = `<img class="bg" src="${supplier.photoFront}" draggable="false" />`;
+  } else {
+    bg = tshirtSvgBody('front', '#ffffff').replace('class="bg-svg"', 'class="bg"');
+  }
+  let graphics = '';
+  for (let i = 0; i < state.areas; i++) {
+    const cfg = state.areaConfig[i];
+    if (positionView(cfg.position) !== view) continue;
+    const sizePct = cfg.height * CM_TO_PCT;
+    const style = `left:${cfg.offsetX*100}%; top:${cfg.offsetY*100}%; width:${sizePct}%;`;
+    if (cfg.image) {
+      graphics += `<div class="graphic-static" style="${style}"><img src="${cfg.image}" alt=""/></div>`;
+    } else {
+      graphics += `<div class="graphic-static" style="${style}"><div style="width:100%;height:100%;border:2px dashed #ff6b35;background:rgba(255,107,53,.12);border-radius:4px;display:grid;place-items:center;color:#ff6b35;font-size:9px;font-weight:700;">${cfg.height}cm</div></div>`;
+    }
+  }
+  return `<div class="variant-mockup">${bg}${graphics}</div>`;
+}
+
+function openOfferModal() {
+  const today = new Date().toLocaleDateString('cs-CZ');
+  const tier = currentQtyTier();
+
+  const positionsList = state.areaConfig.slice(0, state.areas).map((c, i) =>
+    `<tr><td>Plocha ${i + 1} — ${positionLabel(c.position)}</td><td>${c.height} cm</td></tr>`
+  ).join('');
+
+  // Variants
+  const results = state.suppliers.map((s, i) => ({ supplier: s, idx: i, res: calcForSupplier(i) }));
+  const cheapestIdx = results.reduce((b, c) => c.res.totalVat < results[b].res.totalVat ? c.idx : b, 0);
+
+  const variantsHtml = results.map(rr => {
+    const s = rr.supplier;
+    const r = rr.res;
+    const isSel = rr.idx === state.selectedSupplier;
+    return `
+      <div class="variant ${isSel ? 'recommended' : ''}">
+        ${buildVariantMockupHtml(s)}
+        <div class="variant-tier-line">
+          <span class="v-tier ${tierClass(s.tier)}" style="${s.tier==='basic'?'background:#475569;color:white;':s.tier==='standard'?'background:#0891b2;color:white;':s.tier==='premium'?'background:linear-gradient(135deg,#f59e0b,#d97706);color:white;':'background:linear-gradient(135deg,#1f2937,#000);color:#ffd700;border:1px solid #ffd700;'}">${s.tierLabel}</span>
+          ${rr.idx === cheapestIdx ? '<span style="font-size:10px;color:#22c55e;font-weight:700;">NEJLEVNĚJŠÍ</span>' : ''}
+        </div>
+        <div>
+          <h4 class="variant-name">${s.name}</h4>
+          ${s.code ? `<div class="variant-code">${s.code}</div>` : ''}
+        </div>
+        <div class="variant-specs">
+          ${s.material ? `<div><span class="l">Materiál</span><span class="v">${s.material}</span></div>` : ''}
+          ${s.weight ? `<div><span class="l">Gramáž</span><span class="v">${s.weight} g/m²</span></div>` : ''}
+          ${s.certs ? `<div><span class="l">Certifikace</span><span class="v">${s.certs}</span></div>` : ''}
+        </div>
+        <div class="variant-price-box">
+          <div class="vp-label">Cena za ${state.qty} ks</div>
+          <div class="vp-total">${fmt(r.totalVat)}</div>
+          <div class="vp-sub">s DPH · ${fmt(r.totalNoVat)} bez DPH</div>
+          <div class="vp-per" style="margin-top:8px;">${fmt(r.perPieceVat)}/ks</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  document.getElementById('offerContent').innerHTML = `
+    <div class="offer-head">
+      <div class="offer-brand">
+        <div class="offer-logo">S</div>
+        <div>
+          <div class="offer-title">Cenová nabídka — 3 varianty</div>
+          <div class="offer-sub">Suorigo · potisk a textilní výroba</div>
+        </div>
+      </div>
+      <div class="offer-meta">
+        <div>${today}</div>
+        ${state.clientName ? `<div><strong>Pro: ${state.clientName}</strong></div>` : ''}
+        <div>Množství: <strong>${state.qty} ks</strong></div>
+      </div>
+    </div>
+
+    <h3>Vyberte si variantu</h3>
+    <div class="variants">${variantsHtml}</div>
+
+    <div class="offer-config">
+      <div class="offer-config-grid">
+        <div>
+          <h3>Specifikace zakázky</h3>
+          <table>
+            <tr><td>Počet potisknutých ploch</td><td>${state.areas}</td></tr>
+            ${positionsList}
+            <tr><td>Množství</td><td><strong>${state.qty} ks</strong></td></tr>
+            ${tier.discount > 0 ? `<tr><td>Množstevní sleva</td><td style="color:#22c55e;">${fmtPct(tier.discount)}</td></tr>` : ''}
+          </table>
+        </div>
+        <div>
+          <h3>Ceník potisku</h3>
+          <table>
+            <tr><td>Cena za ${state.areas} ${state.areas === 1 ? 'plochu' : 'plochy'}</td><td>${fmt(state.areaPrices[state.areas])}</td></tr>
+            <tr><td>Cena za 1 cm potisku</td><td>~${state.pricePerCm.toFixed(2)} Kč</td></tr>
+            <tr><td>DPH</td><td>${((state.vat - 1) * 100).toFixed(0)} %</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="offer-foot">
+      <strong>Nabídka platí 14 dní</strong> od data vystavení. Ceny zahrnují tisk, materiál a balení.<br/>
+      Pro objednávku či dotazy nás neváhejte kontaktovat. Děkujeme za zájem!
+    </div>
+  `;
+
+  document.getElementById('offerModal').classList.add('show');
+}
+
+function closeOfferModal() {
+  document.getElementById('offerModal').classList.remove('show');
+}
+
+async function exportOfferImage() {
+  const content = document.getElementById('offerContent');
+  try {
+    const canvas = await html2canvas(content, {
+      backgroundColor: '#ffffff',
+      scale: 2,
+      useCORS: true,
+      logging: false
+    });
+    const link = document.createElement('a');
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const safeName = (state.clientName || 'klient').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 30);
+    link.download = `Suorigo_nabidka_${safeName}_${dateStr}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  } catch (err) {
+    alert('Chyba při exportu: ' + err.message);
+  }
+}
+
+function printOffer() {
+  const w = window.open('', '_blank');
+  const styles = document.querySelector('style').innerHTML;
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Nabídka Suorigo</title>
+    <style>${styles}
+    body { background: white; padding: 30px; }
+    .offer { background: white; }
+    @page { margin: 1cm; size: A4; }
+    </style></head><body><div class="offer">${document.getElementById('offerContent').innerHTML}</div></body></html>`);
+  w.document.close();
+  setTimeout(() => { w.print(); }, 400);
+}
+
+function copyOffer() {
+  const tier = currentQtyTier();
+  const r = calcForSupplier(state.selectedSupplier);
+  const sup = state.suppliers[state.selectedSupplier];
+  const cust = currentCustomer();
+
+  // Quick mode: simple text. Full mode: all 3 variants.
+  if (state.mode === 'quick') {
+    const heightsTxt = state.areaConfig.slice(0, state.areas)
+      .map((c, i) => `  · Plocha ${i+1}: ${c.height} cm = ${fmt(heightPrice(c.height))}`).join('\n');
+    const text =
+`SUORIGO — Rychlý výpočet
+${new Date().toLocaleDateString('cs-CZ')}
+================================
+Textil:      ${sup.name} — ${fmt(r.textilePrice)}
+Plochy:      ${state.areas} × ${fmt(r.areaBase)}
+Potisky:
+${heightsTxt}
+Zákazník:    ${cust.label} (marže ${r.margin.toFixed(2)}×)
+Množství:    ${state.qty} ks${r.discount > 0 ? ` (sleva ${fmtPct(r.discount)})` : ''}
+--------------------------------
+Cena/ks bez DPH:  ${fmt(r.perPieceNoVat)}
+Cena/ks s DPH:    ${fmt(r.perPieceVat)}
+CELKEM bez DPH:   ${fmt(r.totalNoVat)}
+CELKEM s DPH:     ${fmt(r.totalVat)}
+`;
+    navigator.clipboard.writeText(text).then(() => alert('Výpočet zkopírován ✓'));
+    return;
+  }
+
+  const heightsTxt = state.areaConfig.slice(0, state.areas)
+    .map((c, i) => `  · Plocha ${i+1} (${positionLabel(c.position)}): ${c.height} cm`).join('\n');
+  const variantsTxt = state.suppliers.map((s, i) => {
+    const rr = calcForSupplier(i);
+    return `${s.tierLabel} — ${s.name}${s.code ? ' (' + s.code + ')' : ''}
+  Materiál: ${s.material || '—'}${s.weight ? ` · ${s.weight} g/m²` : ''}${s.certs ? '\n  Certifikace: ' + s.certs : ''}
+  Cena: ${fmt(rr.perPieceVat)}/ks · CELKEM ${fmt(rr.totalVat)} s DPH (${fmt(rr.totalNoVat)} bez)`;
+  }).join('\n\n');
+
+  const text =
+`SUORIGO — CENOVÁ NABÍDKA
+${state.clientName ? `Pro: ${state.clientName}\n` : ''}Datum: ${new Date().toLocaleDateString('cs-CZ')}
+================================
+Specifikace:
+  ${state.areas} ${state.areas === 1 ? 'plocha' : 'plochy'} potisku
+${heightsTxt}
+  Množství: ${state.qty} ks${tier.discount > 0 ? ` (sleva ${fmtPct(tier.discount)})` : ''}
+================================
+VARIANTY:
+
+${variantsTxt}
+
+================================
+Nabídka platí 14 dní.
+`;
+  navigator.clipboard.writeText(text).then(() => alert('Nabídka zkopírována ✓'));
+}
+
+function resetDefaults() {
+  state.suppliers = structuredClone(DEFAULTS.suppliers);
+  state.areaPrices = { ...DEFAULTS.areaPrices };
+  state.pricePerCm = DEFAULTS.pricePerCm;
+  state.customerTypes = structuredClone(DEFAULTS.customerTypes);
+  state.qtyTiers = structuredClone(DEFAULTS.qtyTiers);
+  state.vat = DEFAULTS.vat;
+  state.selectedSupplier = DEFAULTS.defaultSupplier;
+  state.areas = DEFAULTS.defaultAreas;
+  state.areaConfig = [
+    { position: 'front',       height: 25, image: null, imageName: '', offsetX: 0.50, offsetY: 0.42 },
+    { position: 'back',        height: 30, image: null, imageName: '', offsetX: 0.50, offsetY: 0.42 },
+    { position: 'leftSleeve',  height: 8,  image: null, imageName: '', offsetX: 0.50, offsetY: 0.45 },
+    { position: 'rightSleeve', height: 8,  image: null, imageName: '', offsetX: 0.50, offsetY: 0.45 }
+  ];
+  state.qty = 1;
+  state.customer = DEFAULTS.defaultCustomer;
+  state.clientName = '';
+  state.shirtColor = '#ffffff';
+  state.currentView = 'front';
+
+  document.getElementById('qty').value = 1;
+  document.getElementById('vat').value = DEFAULTS.vat;
+  document.getElementById('pricePerCm').value = DEFAULTS.pricePerCm.toFixed(3);
+  document.getElementById('clientName').value = '';
+  document.getElementById('shirtColor').value = '#ffffff';
+  [1,2,3,4].forEach(n => { document.getElementById('p' + n).value = DEFAULTS.areaPrices[n]; });
+
+  renderSuppliers();
+  renderAreas();
+  renderAreaConfigs();
+  renderCustomerTypes();
+  updateViewTabs();
+  recalc();
+  renderMockup();
+}
+
+// ============ MODE SWITCHING ============
+function setMode(mode) {
+  state.mode = mode;
+  document.body.classList.toggle('mode-quick', mode === 'quick');
+  document.body.classList.toggle('mode-full', mode === 'full');
+  document.querySelectorAll('#modeToggle button').forEach(b => {
+    b.classList.toggle('active', b.dataset.mode === mode);
+  });
+  const sub = document.getElementById('modeSub');
+  if (sub) sub.textContent = mode === 'quick'
+    ? 'Rychlý výpočet ceny'
+    : 'Plná kalkulace · specifikace, vizualizace, klientská nabídka';
+  // Re-render so inputs sync values (both quick/full have separate price inputs)
+  renderSuppliers();
+  renderAreaConfigs();
+  renderMockup();
+  recalc();
+}
+
+document.querySelectorAll('#modeToggle button').forEach(btn => {
+  btn.addEventListener('click', () => setMode(btn.dataset.mode));
+});
+
+// ============ INIT ============
+document.getElementById('qty').addEventListener('input', recalc);
+document.getElementById('vat').addEventListener('input', recalc);
+document.getElementById('pricePerCm').addEventListener('input', recalc);
+document.getElementById('shirtColor').addEventListener('input', renderMockup);
+[1,2,3,4].forEach(n => document.getElementById('p' + n).addEventListener('input', recalc));
+
+// clientName listener — attached dynamically since it's full-only
+document.addEventListener('input', e => {
+  if (e.target.id === 'clientName') state.clientName = e.target.value;
+});
+
+// View tabs
+document.querySelectorAll('.view-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    state.currentView = tab.dataset.view;
+    updateViewTabs();
+    renderMockup();
+  });
+});
+
+document.getElementById('offerModal').addEventListener('click', e => {
+  if (e.target.id === 'offerModal') closeOfferModal();
+});
+
+renderSuppliers();
+renderAreas();
+renderAreaConfigs();
+renderCustomerTypes();
+recalc();
+renderMockup();
+</script>
+</body>
+</html>
